@@ -106,20 +106,20 @@ void BOARD_InitI2CPins(void)
 {
   CLOCK_EnableClock(kCLOCK_Iomuxc_Lpsr);      /* Enable clock for LPSR IOMUXC registers */
   IOMUXC_SetPinMux(
-		  IOMUXC_GPIO_LPSR_05_LPI2C5_SCL,        /* GPIO_SD_B1_11 is configured as LPI2C2_SCL */
-      1U);                                    /* Software Input On Field: Force input path of pad GPIO_AD_B1_00 */
+		  IOMUXC_GPIO_LPSR_05_LPI2C5_SCL,        /* GPIO_LPSR_05 is configured as LPI2C5_SCL */
+      1U);                                    /* Software Input On Field: Force input path of pad GPIO_LPSR_05 */
   IOMUXC_SetPinMux(
-		  IOMUXC_GPIO_LPSR_04_LPI2C5_SDA,        /* GPIO_SD_B1_10 is configured as LPI2C2_SDA */
-      1U);                                    /* Software Input On Field: Force input path of pad GPIO_AD_B1_01 */
+		  IOMUXC_GPIO_LPSR_04_LPI2C5_SDA,        /* GPIO_LPSR_04 is configured as LPI2C5_SDA */
+      1U);                                    /* Software Input On Field: Force input path of pad GPIO_LPSR_04 */
   IOMUXC_SetPinConfig(
-		  IOMUXC_GPIO_LPSR_05_LPI2C5_SCL,        /* GPIO_SD_B1_11 PAD functional properties : */
+		  IOMUXC_GPIO_LPSR_05_LPI2C5_SCL,        /* GPIO_LPSR_05 PAD functional properties : */
       0x20U);                                 /* Slew Rate Field: Slow Slew Rate
                                                  Drive Strength Field: normal driver
                                                  Pull / Keep Select Field: Pull Disable, Highz
                                                  Pull Up / Down Config. Field: Weak pull down
                                                  Open Drain Field: Enabled */
   IOMUXC_SetPinConfig(
-		  IOMUXC_GPIO_LPSR_04_LPI2C5_SDA,        /* GPIO_SD_B1_10 PAD functional properties : */
+		  IOMUXC_GPIO_LPSR_04_LPI2C5_SDA,        /* GPIO_LPSR_04 PAD functional properties : */
       0x20U);                                 /* Slew Rate Field: Slow Slew Rate
                                                  Drive Strength Field: normal driver
                                                  Pull / Keep Select Field: Pull Disable, Highz

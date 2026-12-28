@@ -254,8 +254,8 @@ void FLexCAN_3_TX_Msg(void)
     txXfer.framefd = &frame;
     (void)FLEXCAN_TransferFDSendNonBlocking(EXAMPLE_CAN, &flexcanHandle, &txXfer);
 #else
-    txXfer.frame = &frame;
-    status_Can = FLEXCAN_TransferSendNonBlocking(EXAMPLE_CAN, &flexcanHandle, &txXfer);
+    txXfer.frame = (flexcan_frame_t *)&frame;
+    status_Can   = FLEXCAN_TransferSendNonBlocking(EXAMPLE_CAN, &flexcanHandle, &txXfer);
 #endif
 
 //    while (!txComplete)

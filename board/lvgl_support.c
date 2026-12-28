@@ -79,9 +79,9 @@
 #endif
 
 #if __CORTEX_M == 4
-#define DEMO_FLUSH_DCACHE() L1CACHE_CleanInvalidateSystemCache()
+#define DEMO_FLUSH_DCACHE() L1CACHE_CleanSystemCache()
 #else
-#define DEMO_FLUSH_DCACHE() SCB_CleanInvalidateDCache()
+#define DEMO_FLUSH_DCACHE() SCB_CleanDCache()
 #endif
 
 /*******************************************************************************
@@ -251,8 +251,15 @@ void lv_port_disp_init(void)
     /*Set a display buffer*/
     disp_drv.draw_buf = &disp_buf;
 
+#if DEMO_USE_ROTATE
+    /* Direct mode renders only dirty areas straight into s_lvglBuffer[0],
+     * avoiding full-screen LVGL redraws while still swapping complete frames. */
+    disp_drv.full_refresh = 0;
+    disp_drv.direct_mode  = 1;
+#else
     /* Partial refresh */
     disp_drv.full_refresh = 1;
+#endif
 
     /*Finally register the driver*/
     lv_disp_drv_register(&disp_drv);
@@ -327,6 +334,14 @@ static void DEMO_FlushDisplay(lv_disp_drv_t *disp_drv, const lv_area_t *area, lv
      * 3. Pass inactive to LCD controller to show.
      */
 
+    (void)area;
+
+    if (!lv_disp_flush_is_last(disp_drv))
+    {
+        lv_disp_flush_ready(disp_drv);
+        return;
+    }
+
     static bool firstFlush = true;
 
     /* Only wait for the first time. */
@@ -374,27 +389,16 @@ static void DEMO_FlushDisplay(lv_disp_drv_t *disp_drv, const lv_area_t *area, lv
         s_lutInitialized = true;
     }
 
-    for (uint32_t y = 0; y < DEMO_BUFFER_HEIGHT; y++)
+    /* Copy only the active landscape viewport rows; letterbox bars are already
+     * zeroed once by memset(s_frameBuffer, 0, sizeof(s_frameBuffer)) at init. */
+    const lv_color_t *srcBuf = (const lv_color_t *)s_lvglBuffer[0];
+    for (uint32_t y = offsetY; y < (offsetY + contentWidth); y++)
     {
         lv_color_t *dstRow = &((lv_color_t *)inactiveFrameBuffer)[y * DEMO_BUFFER_WIDTH];
-        if ((y < offsetY) || (y >= (offsetY + contentWidth)))
+        uint32_t sourceX   = s_lutSourceX[y];
+        for (uint32_t x = 0; x < contentHeight; x++)
         {
-            for (uint32_t x = 0; x < DEMO_BUFFER_WIDTH; x++)
-            {
-                dstRow[x] = lv_color_black();
-            }
-        }
-        else
-        {
-            uint32_t sourceX = s_lutSourceX[y];
-            for (uint32_t x = 0; x < contentHeight; x++)
-            {
-                dstRow[x] = color_p[(uint32_t)s_lutSourceY[x] * LVGL_BUFFER_WIDTH + sourceX];
-            }
-            for (uint32_t x = contentHeight; x < DEMO_BUFFER_WIDTH; x++)
-            {
-                dstRow[x] = lv_color_black();
-            }
+            dstRow[x] = srcBuf[(uint32_t)s_lutSourceY[x] * LVGL_BUFFER_WIDTH + sourceX];
         }
     }
 
@@ -456,9 +460,13 @@ static void BOARD_PullMIPIPanelTouchResetPin(bool pullUp)
 
 static void BOARD_ConfigMIPIPanelTouchIntPin(gt911_int_pin_mode_t mode)
 {
+    uint32_t primask;
+
     if (mode == kGT911_IntPinInput)
     {
+        primask = DisableGlobalIRQ();
         BOARD_MIPI_PANEL_TOUCH_INT_GPIO->GDIR &= ~(1UL << BOARD_MIPI_PANEL_TOUCH_INT_PIN);
+        EnableGlobalIRQ(primask);
     }
     else
     {
@@ -471,7 +479,9 @@ static void BOARD_ConfigMIPIPanelTouchIntPin(gt911_int_pin_mode_t mode)
             GPIO_PinWrite(BOARD_MIPI_PANEL_TOUCH_INT_GPIO, BOARD_MIPI_PANEL_TOUCH_INT_PIN, 1);
         }
 
+        primask = DisableGlobalIRQ();
         BOARD_MIPI_PANEL_TOUCH_INT_GPIO->GDIR |= (1UL << BOARD_MIPI_PANEL_TOUCH_INT_PIN);
+        EnableGlobalIRQ(primask);
     }
 }
 
@@ -503,13 +513,19 @@ static void DEMO_ReadTouch(lv_indev_drv_t *drv, lv_indev_data_t *data)
     static int touch_x = 0;
     static int touch_y = 0;
 
-    if (kStatus_Success == GT911_GetSingleTouch(&s_touchHandle, &touch_x, &touch_y))
+    status_t status = GT911_GetSingleTouch(&s_touchHandle, &touch_x, &touch_y);
+    if (kStatus_Success == status)
     {
         data->state = LV_INDEV_STATE_PR;
     }
     else
     {
         data->state = LV_INDEV_STATE_REL;
+        if (kStatus_TOUCHPANEL_NotTouched != status)
+        {
+            touch_x = 0;
+            touch_y = 0;
+        }
     }
 
     /* Convert panel coordinates to the logical LVGL canvas. Keep this transform

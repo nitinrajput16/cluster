@@ -96,10 +96,14 @@ Always trust the source code and `evkbmimxrt1170_lvgl_guider_cm7/docs/working.md
 2. **Touch Coordinate Transform:** Panel is `720×1280` portrait; UI is `800×480` logical landscape. Touch mapping in `board/lvgl_support.c` inverts the scale/letterbox/rotate transform.
 3. **GT911 Init Fallback:** Previously triggered `assert(false)` -> stopped in `__assert_func()` (`utilities/fsl_assert.c`). Now returns failure and leaves touch unregistered so the display still boots. Check debug UART output if touch stops responding.
 4. **Compiler Flags (`.cproject`):** `-ffreestanding` was removed from Debug/Release because the project uses standard C headers / Newlib (`-fno-builtin` remains). `board/` include path uses `${ProjDirPath}/board`.
-5. **Unverified on Hardware (as of `working.md`):** Recent touch mapping, `.cproject` edits, and MVC files still need a clean MCUXpresso Debug/Release build and on-board verification on the EVKB.
-6. **Generated Code Edits:** `generated/events_init.c` has hand-written UI overlay/button code. Regenerating from GUI Guider would overwrite it unless moved into `custom/` or a separate module.
-7. **Concurrency:** Many globals are shared between `PIT1_IRQHandler`, `flexcan_callback`, and main context with only `volatile` (no critical sections / ring buffers / atomic flags yet).
+5. **Verified on Hardware (2026-12-28):** Clean Debug/Release builds, display, GT911 touch accuracy, `MODE: SPORT`, `LIGHT: HIGH`, turn/hazard controls, and `BACK TO DASHBOARD` all verified working on EVKB.
+6. **Generated Code Edits (Fixed):** Hand-written `cluster_view_create()` and `BACK TO DASHBOARD` moved out of `generated/events_init.c` into `source/cluster_view.c` (`cluster_view_attach_rider_back_button()`) and `main()`.
+7. **Concurrency (Partially Hardened):** `s_lvglTaskPending` is now consumed under `DisableGlobalIRQ()`/`EnableGlobalIRQ()`, `GPIO->GDIR` RMW in `lvgl_support.c` is atomic, and `flexcan_callback()` copies `frame_RX.dataByte0` *before* re-arming RX without mutating TX buffers. Full CAN RX ring buffer still pending for Stage 1.
 8. **Avoid "Manage SDK Components":** Clicking it in MCUXpresso unpacks LVGL 9.4.0 into `lvgl/` (breaking LVGL 8.3.2 in `lvgl/lvgl/`), adds `vglite/` & `freertos/` (`-DSDK_OS_FREE_RTOS`), duplicates `utilities/debug_console/` & `utilities/str/`, and duplicates `xip/dcd.*` & `xip/xmcd.*`. These were cleaned from `.cproject` and moved to `../_sdk_v9_backup/`.
+9. **Header Shadowing Trap (`.cproject`):** Excluding a duplicate SDK subfolder from compilation does **not** remove its `-I` include path — always remove `utilities/debug_console` and `utilities/str` from both Debug and Release `-I` lists.
+10. **LPSR Clock Gating & GT911 Overflow:** Always call `CLOCK_EnableClock(kCLOCK_Iomuxc_Lpsr)` before writing `IOMUXC_GPIO_LPSR_*` registers (`LPI2C5`, `FLEXCAN3`). In `GT911_ReadRawTouchData()`, reject `*touchPointNum > GT911_MAX_TOUCHES` and keep `readStatus` separate from the status-clear write.
+11. **Latency Tuning (`DEMO_USE_ROTATE`):** Sizing `s_lvglBuffer` to `800×480` saves ~1 MB RAM; using `disp_drv.direct_mode = 1` (`full_refresh = 0`) + flushing only on `lv_disp_flush_is_last()` + precomputed `s_lutSourceX`/`s_lutSourceY` LUTs + skipping zeroed letterbox bars + `SCB_CleanDCache()` + `LV_DISP_DEF_REFR_PERIOD 16` / `LV_INDEV_DEF_READ_PERIOD 12` significantly reduces UI/touch latency.
+12. **RTC Seeding:** `fsl_snvs_lp` is not in `drivers/`. `draw_RTC_Init()` now seeds from compiler `__TIME__`/`__DATE__` and advances via a 1 s LVGL timer in `cluster_view.c`.
 
 ---
 

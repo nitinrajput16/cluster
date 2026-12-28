@@ -175,6 +175,14 @@ Model writes and LVGL rendering run in the single main event loop. When CAN or F
 - **Generated code edits:** `generated/events_init.c` contains hand-written overlays and buttons; regenerating from GUI Guider will overwrite them unless moved to `custom/` or a separate module.
 - **Debug launches:** J-Link and LinkServer launch files are present in the project.
 - **DO NOT click "Manage SDK Components" in MCUXpresso on this project:** doing so on 23-12-2026 unpacked **LVGL 9.4.0** on top of the original **LVGL 8.3.2** (`lvgl/lvgl/`), added `vglite/`, `freertos/` (`-DSDK_OS_FREE_RTOS`), duplicate `utilities/debug_console/` & `utilities/str/`, and duplicate `xip/dcd.*` & `xip/xmcd.*`. Fixed by cleaning `.cproject` and moving those conflicting files to `../_sdk_v9_backup/` (outside the project).
+- **2026-12-28 Hardening & Latency Pass (Verified on EVKB):**
+  - Clean Debug/Release builds, display, GT911 touch, `MODE: SPORT`, `LIGHT: HIGH`, turn/hazard controls, and `BACK TO DASHBOARD` verified working on hardware.
+  - **GT911 safety (`touchpanel/fsl_gt911.c`):** Bounds-check `*touchPointNum <= GT911_MAX_TOUCHES` and keep `readStatus` separate from the `GT911_REG_STAT` clear write.
+  - **LPSR clock gating (`board/pin_mux.c`, `source/FlexCan_3.c`):** Call `CLOCK_EnableClock(kCLOCK_Iomuxc_Lpsr)` before configuring `IOMUXC_GPIO_LPSR_*` pins.
+  - **FlexCAN3 ISR (`source/FlexCan_3.c`):** Copy `frame_RX.dataByte0` *before* re-arming `FLexCAN_3_RX_Msg()`, do not mutate TX buffers inside RX ISR, use `rxIdentifier`, cast `volatile` explicitly, and store return status in `status_Can`.
+  - **`.cproject` `-I` shadowing:** Removed `utilities/debug_console` and `utilities/str` from Debug/Release include paths.
+  - **Display/touch latency (`board/lvgl_support.c`, `source/lv_conf.h`):** Sized `s_lvglBuffer` to `800×480`, enabled `disp_drv.direct_mode = 1` (`full_refresh = 0`) with flush on `lv_disp_flush_is_last()`, precomputed `s_lutSourceX`/`s_lutSourceY` LUTs, skipped redrawing zeroed letterbox bars, switched to `SCB_CleanDCache()`, and lowered `LV_DISP_DEF_REFR_PERIOD=16` / `LV_INDEV_DEF_READ_PERIOD=12`.
+  - **Generated code & RTC:** Moved `cluster_view_create()` and `BACK TO DASHBOARD` out of `generated/events_init.c`; seeded `draw_RtcTime` from `__TIME__`/`__DATE__` and ticked via 1 s LVGL timer in `cluster_view.c`. See [`antigravity_logs.md`](antigravity_logs.md).
 
 ---
 

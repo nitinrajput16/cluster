@@ -17,6 +17,8 @@ static uint16_t compute_range_km(uint8_t battery_pct, scooter_ride_mode_t mode)
     return (uint16_t)((full_range * battery_pct + 50U) / 100U);
 }
 
+static bool s_rpm_override = false;
+
 static void refresh_derived_metrics(void)
 {
     uint16_t max_spd = cluster_model_mode_max_speed_kph(s_cluster.ride_mode);
@@ -26,6 +28,7 @@ static void refresh_derived_metrics(void)
         s_cluster.speed_kph = 0U;
         s_cluster.engine_rpm = 0U;
         s_cluster.power_dw = 0;
+        s_rpm_override = false;
     }
     else
     {
@@ -33,11 +36,14 @@ static void refresh_derived_metrics(void)
         {
             s_cluster.speed_kph = max_spd;
         }
-        /* Keep RPM roughly proportional to speed when adjusted via speed buttons. */
-        s_cluster.engine_rpm = (uint16_t)((uint32_t)s_cluster.speed_kph * 100U);
-        if (s_cluster.engine_rpm > 18000U)
+        /* Keep RPM roughly proportional to speed unless manually overridden. */
+        if (!s_rpm_override)
         {
-            s_cluster.engine_rpm = 18000U;
+            s_cluster.engine_rpm = (uint16_t)((uint32_t)s_cluster.speed_kph * 100U);
+            if (s_cluster.engine_rpm > 18000U)
+            {
+                s_cluster.engine_rpm = 18000U;
+            }
         }
 
         /* Compute estimated motor power in deci-kW (0.1 kW units). */
@@ -149,6 +155,7 @@ void cluster_model_adjust_speed(int8_t delta)
     if (speed < 0) speed = 0;
     if (speed > max_spd) speed = max_spd;
     s_cluster.speed_kph = (uint16_t)speed;
+    s_rpm_override = false;
 
     refresh_derived_metrics();
 }
@@ -164,6 +171,7 @@ void cluster_model_adjust_rpm(int8_t delta_hundreds)
     if (rpm < 0) rpm = 0;
     if (rpm > 18000) rpm = 18000;
     s_cluster.engine_rpm = (uint16_t)rpm;
+    s_rpm_override = true;
 }
 
 void cluster_model_adjust_battery(int8_t delta_percent)
@@ -211,10 +219,6 @@ void cluster_model_cycle_light_mode(void)
 void cluster_model_toggle_ready(void)
 {
     s_cluster.ready_to_ride = !s_cluster.ready_to_ride;
-    if (s_cluster.ready_to_ride && s_cluster.speed_kph == 0U)
-    {
-        s_cluster.power_dw = 0;
-    }
     refresh_derived_metrics();
 }
 

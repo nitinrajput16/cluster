@@ -59,3 +59,17 @@ Project-specific log of discovered defects, root causes, fixes, and rules to pre
 - **Root Cause:** Insufficient surrounding context in the edit target.
 - **Fix / Rule:** Include enclosing function context in `edit_file` targets and always verify replacement count in tool output.
 - **Verified By:** Duplicate removed; `Select-String` confirmed single definition of each symbol.
+
+## 2026-12-28 — Minor Cleanup Pass (`cluster_model.c`, `lv_conf.h`, `pin_mux.c`, `lvgl_support.c`, `FlexCan_3.c`)
+- **Context:** Audit minor issues across model, LVGL config, I2C pin comments, GT911 touch/GPIO, and CAN TX cast.
+- **Mistake / Failure:** Manual RPM adjustments were overwritten on derived refresh; `cluster_model_toggle_ready()` had a redundant `power_dw = 0;` branch; `lv_conf.h` duplicated `LV_USE_FONT_PLACEHOLDER` and enabled `LV_USE_GPU_NXP_PXP_AUTO_INIT` / `LV_BUILD_EXAMPLES` without PXP or `examples/`; `BOARD_InitI2CPins()` had stale `LPI2C2` comments; `BOARD_ConfigMIPIPanelTouchIntPin()` modified `GDIR` non-atomically; `DEMO_ReadTouch()` kept stale coords on I2C failure; `txXfer.frame` dropped `volatile`.
+- **Root Cause:** Accumulated copy-paste edits and demo defaults.
+- **Fix / Rule:** Track `s_rpm_override` in `cluster_model.c`; keep `lv_conf.h` flags aligned with present hardware/folders; guard `GPIO->GDIR` RMW with `DisableGlobalIRQ()`/`EnableGlobalIRQ()`; clear touch coords only on actual error (`!= kStatus_TOUCHPANEL_NotTouched`); cast `volatile flexcan_frame_t *` explicitly.
+- **Verified By:** Targeted `Select-String` check on `lv_conf.h` and `pin_mux.c`; MCUXpresso build & on-board check pending.
+
+## 2026-12-28 — On-Hardware UI & Touch Latency Reduction
+- **Context:** `source/lv_conf.h`, `board/lvgl_support.c` (`DEMO_FlushDisplay`, `DEMO_FLUSH_DCACHE`, `disp_drv`)
+- **Mistake / Failure:** On-board EVKB test showed noticeable UI/touch latency due to `disp_drv.full_refresh = 1`, `30 ms` refresh/indev polling, rewriting black letterbox rows every frame, and full `SCB_CleanInvalidateDCache()` on every frame.
+- **Root Cause:** Full-screen redraw + full-cache invalidate on every tap/blink.
+- **Fix / Rule:** In `DEMO_USE_ROTATE` mode use `disp_drv.direct_mode = 1` (`full_refresh = 0`) and only rotate/swap on `lv_disp_flush_is_last(disp_drv)` reading from `s_lvglBuffer[0]`; skip rewriting zeroed letterbox bars; use `SCB_CleanDCache()` (clean-only since LCDIF only reads); set `LV_DISP_DEF_REFR_PERIOD = 16` and `LV_INDEV_DEF_READ_PERIOD = 12`.
+- **Verified By:** Confirmed `lv_disp_flush_is_last` present in LVGL 8.3.2 `lv_hal_disp.h`; MCUXpresso build & on-board latency check pending.

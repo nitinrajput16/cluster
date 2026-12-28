@@ -27,6 +27,8 @@ typedef struct struct_RtcTime_draw
 } draw_RtcTimeType;
 
 
+extern draw_RtcTimeType draw_RtcTime;
+
 // Animate the Clock & Date
 void draw_RTC_Init(void);
 void draw_RTC_Animate(void);

@@ -2,6 +2,7 @@
 #include "cluster_animation.h"
 #include "cluster_model.h"
 #include "cluster_view.h"
+#include "draw_Task.h"
 #include "gui_guider.h"
 #include "lvgl/lvgl.h"
 
@@ -298,6 +299,39 @@ static void update_blink_visuals(void)
     }
 }
 
+static lv_timer_t *s_clock_timer = NULL;
+static uint8_t s_last_clock_hour = 0xFFU;
+static uint8_t s_last_clock_min  = 0xFFU;
+
+static void update_topbar_info(void)
+{
+    if (s_lbl_topbar_info == NULL)
+    {
+        return;
+    }
+
+    const cluster_data_t *d = cluster_model_get();
+    const char *m_name = cluster_model_mode_name(d->ride_mode);
+    char buf[40];
+    (void)snprintf(buf, sizeof(buf), "EV SCOOTER  |  %s  |  %02u:%02u",
+                   d->ready_to_ride ? m_name : "PARKED",
+                   (unsigned int)draw_RtcTime.hours,
+                   (unsigned int)draw_RtcTime.minutes);
+    lv_label_set_text(s_lbl_topbar_info, buf);
+    s_last_clock_hour = draw_RtcTime.hours;
+    s_last_clock_min  = draw_RtcTime.minutes;
+}
+
+static void clock_timer_cb(lv_timer_t *timer)
+{
+    (void)timer;
+    draw_RTC_Animate();
+    if ((draw_RtcTime.hours != s_last_clock_hour) || (draw_RtcTime.minutes != s_last_clock_min))
+    {
+        update_topbar_info();
+    }
+}
+
 static void blink_timer_cb(lv_timer_t *timer)
 {
     (void)timer;
@@ -388,7 +422,7 @@ void cluster_view_create(void)
     lv_obj_set_pos(top_mid, 236, 12);
     lv_obj_set_size(top_mid, 328, 44);
     style_card(top_mid, CLR_CARD, CLR_BORDER, 12);
-    s_lbl_topbar_info = make_label(top_mid, "EV SCOOTER   |   10:10 AM",
+    s_lbl_topbar_info = make_label(top_mid, "EV SCOOTER  |  --:--",
                                    &lv_font_Alatsi_Regular_16, CLR_TEXT_MAIN, 0, 0);
     lv_obj_center(s_lbl_topbar_info);
 
@@ -566,6 +600,10 @@ void cluster_view_create(void)
     build_overlays();
 
     s_blink_timer = lv_timer_create(blink_timer_cb, 450U, NULL);
+    if (s_clock_timer == NULL)
+    {
+        s_clock_timer = lv_timer_create(clock_timer_cb, 1000U, NULL);
+    }
     cluster_view_render();
 }
 
@@ -639,9 +677,7 @@ void cluster_view_render(void)
     lv_obj_set_style_text_color(s_lbl_regen, d->regen_enabled ? CLR_ECO : CLR_TEXT_MUTED,
                                 LV_PART_MAIN | LV_STATE_DEFAULT);
 
-    (void)snprintf(buf, sizeof(buf), "EV SCOOTER  |  %s  |  10:10",
-                   d->ready_to_ride ? m_name : "PARKED");
-    lv_label_set_text(s_lbl_topbar_info, buf);
+    update_topbar_info();
 
     /* Center speedometer */
     (void)snprintf(buf, sizeof(buf), "%u", (unsigned int)disp_speed);

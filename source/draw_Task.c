@@ -42,14 +42,31 @@ draw_RtcTimeType draw_RtcTime;
 
 void draw_RTC_Init(void)
 {
-	// set up timer for RTC operation
-	draw_RtcTime.seconds = 0;
-	draw_RtcTime.minutes = 10;
-	draw_RtcTime.hours = 10;
+	/* Seed software RTC from build timestamp (__TIME__ = "HH:MM:SS", __DATE__ = "Mmm DD YYYY")
+	 * until a hardware SNVS SRTC / CAN / BLE time source is wired. */
+	const char *t = __TIME__;
+	const char *d = __DATE__;
+	static const char *const months[12] = {
+		"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+		"Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+	};
 
-	draw_RtcTime.day = 23;
-	draw_RtcTime.month = 8;
-	draw_RtcTime.year = 2022;
+	draw_RtcTime.hours   = (uint8_t)(((t[0] - '0') * 10) + (t[1] - '0'));
+	draw_RtcTime.minutes = (uint8_t)(((t[3] - '0') * 10) + (t[4] - '0'));
+	draw_RtcTime.seconds = (uint8_t)(((t[6] - '0') * 10) + (t[7] - '0'));
+
+	draw_RtcTime.day = (uint8_t)((((d[4] == ' ') ? 0 : (d[4] - '0')) * 10) + (d[5] - '0'));
+	draw_RtcTime.month = 1U;
+	for (uint8_t i = 0U; i < 12U; i++)
+	{
+		if ((d[0] == months[i][0]) && (d[1] == months[i][1]) && (d[2] == months[i][2]))
+		{
+			draw_RtcTime.month = (uint8_t)(i + 1U);
+			break;
+		}
+	}
+	draw_RtcTime.year = (uint16_t)(((d[7] - '0') * 1000) + ((d[8] - '0') * 100) +
+	                               ((d[9] - '0') * 10) + (d[10] - '0'));
 }
 
 // Animate the Clock & Date

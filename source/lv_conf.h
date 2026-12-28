@@ -48,7 +48,7 @@
 
 /* Default display refresh period.
  * Can be changed in the display driver (`lv_disp_drv_t`).*/
-#define LV_DISP_DEF_REFR_PERIOD      30      /*[ms]*/
+#define LV_DISP_DEF_REFR_PERIOD      16      /*[ms]*/
 
 /*=========================
    Memory manager settings
@@ -95,7 +95,7 @@
 #endif /* LV_ENABLE_GC */
 
 /* Input device read period in milliseconds */
-#define LV_INDEV_DEF_READ_PERIOD          30
+#define LV_INDEV_DEF_READ_PERIOD          12
 
 /*==================
  * Feature usage
@@ -131,7 +131,7 @@ e.g. "stm32f769xx.h" or "stm32f429xx.h" */
  *      has to be defined in order to use FreeRTOS OSA, otherwise bare-metal implementation is selected.
  *0: lv_gpu_nxp_pxp_init() has to be called manually before lv_init()
  * */
-#define LV_USE_GPU_NXP_PXP_AUTO_INIT 1
+#define LV_USE_GPU_NXP_PXP_AUTO_INIT 0
 
 /*1: Use VG-Lite for CPU offload on NXP RTxxx platforms */
 #define LV_USE_GPU_NXP_VG_LITE   0
@@ -437,9 +437,6 @@ e.g. "stm32f769xx.h" or "stm32f429xx.h" */
 
 /* An very simple them that is a good starting point for a custom theme */
 #define LV_USE_THEME_BASIC 1
-
-/*Enable drawing placeholders when glyph dsc is not found*/
-#define LV_USE_FONT_PLACEHOLDER 1
 
 /*Enable drawing placeholders when glyph dsc is not found*/
 #define LV_USE_FONT_PLACEHOLDER 1
@@ -771,7 +768,7 @@ e.g. "stm32f769xx.h" or "stm32f429xx.h" */
 *==================*/
 
 /* Enable the examples to be built with the library */
-#define LV_BUILD_EXAMPLES 1
+#define LV_BUILD_EXAMPLES 0
 
 /*===================
  * DEMO USAGE

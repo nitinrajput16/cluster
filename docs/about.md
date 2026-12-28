@@ -66,8 +66,11 @@ The active gauges use three small layers:
   handles button callbacks + the 450 ms turn/hazard blink LVGL timer.
 - `source/cluster_animation.c` provides a reusable `cluster_animation_animate_arc()`
   helper for smooth speed and power arc transitions.
-- `generated/events_init.c` calls `cluster_view_create()` and adds a matching
-  `BACK TO DASHBOARD` button on `Rider_screen`.
+- `generated/events_init.c` is intentionally minimal (no hand-written UI code) so GUI Guider re-exports stay safe; `cluster_view_create()` and `cluster_view_attach_rider_back_button()` are called directly from `main()`.
+- `source/draw_Task.c` provides the software RTC (`draw_RtcTime`), now seeded from compiler `__TIME__`/`__DATE__` in `draw_RTC_Init()` and ticked every 1 s by an LVGL timer (`s_clock_timer`) inside `source/cluster_view.c`.
+- `board/lvgl_support.c` runs `DEMO_USE_ROTATE` with `s_lvglBuffer` sized to `800×480`, `disp_drv.direct_mode = 1` (`full_refresh = 0`), precomputed `s_lutSourceX`/`s_lutSourceY` LUTs, skipped black letterbox redraws, and `SCB_CleanDCache()`.
+- `source/lv_conf.h` uses `LV_DISP_DEF_REFR_PERIOD 16`, `LV_INDEV_DEF_READ_PERIOD 12`, `LV_USE_GPU_NXP_PXP_AUTO_INIT 0`, `LV_BUILD_EXAMPLES 0`, and a single `LV_USE_FONT_PLACEHOLDER 1`.
+- See [`antigravity_logs.md`](antigravity_logs.md) for the fix/mistake log and `../implementation_plan.md` for the 2-wheeler EV scooter roadmap.
 
 ```text
 Reset
@@ -179,15 +182,25 @@ draw_RTC_Init();
 
 setup_ui(&guider_ui);
 cluster_model_init();
-cluster_view_render();
+drawing_speed_val = (uint8_t)cluster_model_get()->speed_kph;
+drawing_rpm_val = (uint8_t)(cluster_model_get()->engine_rpm / 100U);
 events_init(&guider_ui);
+cluster_view_create();
+cluster_view_attach_rider_back_button(guider_ui.Rider_screen_container_rider);
+cluster_view_render();
 custom_init(&guider_ui);
-lv_task_handler();
 
 lv_scr_load(cluster_view_get_screen());
+lv_task_handler();  // Initial frame render
 ```
 
-These functions create the generated LVGL widgets, initialize the cluster model, render the initial values, register touch/button event behavior, and load `screen_drawing`.
+The main loop gates `lv_task_handler()` atomically on `s_lvglTaskPending` (set every 5 ms by `SysTick_Handler`) using `DisableGlobalIRQ()`/`EnableGlobalIRQ()`.
+
+## Hardware & Build Verification Status (2026-12-28)
+
+- Clean **Debug** and **Release** builds pass in MCUXpresso IDE.
+- Verified on `MIMXRT1170-EVKB` + `RK055HDMIPI4MA0`: display rendering, GT911 touch accuracy, `MODE: SPORT`, `LIGHT: HIGH`, turn/hazard controls, and `BACK TO DASHBOARD`.
+- High-risk, safe Major, and Minor audit fixes applied (GT911 bounds/error preservation, `kCLOCK_Iomuxc_Lpsr` clock enable, FlexCAN3 RX ISR re-arm order, `.cproject` `-I` header-shadowing removal, `direct_mode = 1` + LUT latency optimizations, `s_rpm_override`, and `__TIME__`/`__DATE__` RTC seed).
 
 ## CAN initialization
 
